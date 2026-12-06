@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Found you.</title>
+<style>
+  :root{--bg:#05070a;--ink:#eaf2ef;--dim:#6d7f7b;--acid:#5dffa0;--fire:#ff6a1a;--line:#141e21;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:580px;margin:0 auto;padding:20px 16px 80px}
+  .top{position:sticky;top:0;z-index:20;background:var(--bg);margin:-20px 0 18px;padding-top:14px}
+  .hud{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);border-bottom:1px solid var(--line);padding-bottom:8px}
+  .hud b{color:var(--acid)}
+  .hud .live{color:var(--fire)}
+  .known{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);border-bottom:1px solid var(--line);padding:6px 0 7px}
+  .known b{color:var(--fire);font-size:14px;letter-spacing:.02em;display:inline-block}
+  .known b.bump{animation:.35s ease-out bump}
+  @keyframes bump{40%{transform:scale(1.35);color:var(--acid)}}
+  h1{font-size:33px;line-height:1.03;letter-spacing:-.035em;margin:0 0 6px;font-weight:800}
+  h1 em{font-style:normal;color:var(--fire)}
+  .sub{font-size:13.5px;color:var(--dim);margin:0 0 22px;font-family:var(--mono)}
+  .lock{font-family:var(--mono);font-size:12px;line-height:2.05;margin-bottom:6px}
+  .lock div{opacity:0;transform:translateX(-6px);transition:.25s}
+  .lock div.on{opacity:1;transform:none}
+  .lock s{color:var(--dim);text-decoration:none;display:inline-block;width:86px;letter-spacing:.1em;font-size:10px;text-transform:uppercase}
+  .lock b{color:var(--acid);font-weight:400}
+  .lock .hit b{color:var(--fire)}
+  .big{font-family:var(--mono);font-size:25px;letter-spacing:-.02em;color:var(--acid);word-break:break-all;line-height:1.15}
+  .blk{border-left:2px solid var(--acid);padding:9px 0 9px 12px;margin:14px 0}
+  .lbl{font-size:9px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim);font-family:var(--mono);margin-bottom:2px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);margin:14px 0}
+  .cell{background:#080f11;padding:8px 9px;min-height:44px}
+  .cell span{display:block;font-family:var(--mono);font-size:11.5px;color:#b9c6c2;word-break:break-all;line-height:1.3}
+  .cell i{font-style:normal;font-size:8.5px;letter-spacing:.16em;text-transform:uppercase;color:#4f5f5c;font-family:var(--mono);display:block;margin-bottom:2px}
+  .fp{border:1px dashed #2c4a3d;background:#07120d;padding:11px 12px;margin:14px 0;font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .fp b{display:block;font-size:17px;color:var(--acid);letter-spacing:.06em;margin:5px 0 4px}
+  p{color:#c3cfcb;margin:0 0 12px;font-size:14.5px}
+  .dim{color:var(--dim);font-size:13px}
+  hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+  h2{font-size:17.5px;margin:0 0 9px;font-weight:750;letter-spacing:-.01em}
+  .tag{display:inline-block;border:1px solid var(--fire);color:var(--fire);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;padding:3px 7px;font-weight:700;margin-bottom:9px}
+  button{width:100%;border:0;background:var(--fire);color:#120802;font-weight:800;font-size:13.5px;letter-spacing:.09em;text-transform:uppercase;padding:13px;margin-top:12px;cursor:pointer;font-family:inherit}
+  .ghost{background:transparent;border:1px solid #2c3a37;color:var(--ink);font-size:11.5px;letter-spacing:.11em}
+  button:disabled{opacity:.55;cursor:default}
+  .vs{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line)}
+  .vs>div{background:#080f11;padding:10px}
+  .vs h3{font-size:10px;letter-spacing:.16em;text-transform:uppercase;margin:0 0 7px;color:var(--dim);font-family:var(--mono)}
+  .vs h3.hot{color:var(--fire)}
+  .vs ul{margin:0;padding-left:15px;font-size:12.5px;color:#a9b6b2;font-family:var(--mono)}
+  .vs li{margin-bottom:4px}
+  .q{border-top:1px solid var(--line);padding:14px 0 3px}
+  .q p{margin:0 0 9px;font-weight:650;color:var(--ink);font-size:14.5px}
+  .q small{color:var(--fire);font-family:var(--mono);font-size:10px;margin-right:6px}
+  label{display:block;border:1px solid var(--line);padding:9px 11px;margin-bottom:6px;font-size:13.5px;cursor:pointer;color:#aab7b3}
+  input{display:none}
+  label:has(input:checked){border-color:var(--fire);background:#150e0a;color:var(--ink)}
+  .score{font-size:50px;font-weight:800;letter-spacing:-.04em;line-height:1;font-family:var(--mono)}
+  .verdict{font-size:18px;font-weight:750;line-height:1.2;margin:2px 0 10px}
+  .rules{padding-left:18px;margin:0 0 12px}
+  .rules li{margin-bottom:9px;font-size:13.5px;color:#c3cfcb}
+  .rules b{color:var(--ink)}
+  a{color:var(--acid)}
+  .hidden{display:none}
+  .ph{border:1px dashed #2c3a37;padding:14px;text-align:center;font-size:12.5px;color:var(--dim);font-family:var(--mono);margin-top:10px}
+  .ph img{max-width:100%;max-height:130px;display:block;margin:0 auto 8px}
+  .ov{position:fixed;inset:0;z-index:100;background:rgba(3,5,7,.9);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;padding:24px;-webkit-tap-highlight-color:transparent;animation:.45s ease-out fade}
+  .ov.hidden{display:none}
+  .ovt{font-size:46px;font-weight:800;letter-spacing:-.035em;line-height:1}
+  .ovs{font-family:var(--mono);font-size:13px;color:var(--dim);margin:14px auto 0;max-width:300px}
+  .ov a{display:inline-block;margin-top:36px;padding:10px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+  @keyframes fade{0%{opacity:0}}
+  .meta{border:1px solid var(--line);background:#080f11;padding:12px;margin-top:10px;font-family:var(--mono)}
+  .meta img{max-width:100%;max-height:150px;display:block;margin:0 0 10px}
+  .mh{color:var(--fire);font-size:11px;letter-spacing:.14em;margin-bottom:6px}
+  .gps{color:var(--acid);font-size:19px;letter-spacing:-.01em;margin:2px 0 4px}
+  .meta a{font-size:12px}
+  .rows{margin-top:10px}
+  .row{display:flex;justify-content:space-between;gap:12px;font-size:11.5px;border-top:1px solid var(--line);padding:5px 0}
+  .row s{text-decoration:none;color:var(--dim);font-size:10px;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+  .row span{color:#b9c6c2;text-align:right;word-break:break-all}
+  .mnote{color:var(--dim);font-size:12px;margin-top:10px}
+  #p2{scroll-margin-top:72px}
+  .term{background:#020405;border:1px solid #1f5a3a;font-family:var(--mono);font-size:11px;color:var(--acid);margin-top:14px}
+  .th{display:flex;justify-content:space-between;align-items:center;padding:6px 9px;border-bottom:1px solid #1f5a3a;font-size:10px;letter-spacing:.2em}
+  .rdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff2b2b;margin-right:7px;vertical-align:1px;animation:1s step-end infinite blink}
+  @keyframes blink{50%{opacity:0}}
+  .feed{max-height:216px;overflow-y:auto;padding:6px 9px;line-height:17px}
+  .feed div{white-space:pre-wrap;word-break:break-word;animation:.28s ease-out slide}
+  @keyframes slide{0%{opacity:0;transform:translateY(9px)}}
+  .feed .t{color:#2f7a52}
+  .feed .bad{color:#ff4a3d}
+  .feed .or{color:var(--fire)}
+  .feed .na{color:var(--dim)}
+  .liv{display:grid;grid-template-columns:1fr 72px;gap:8px;margin-top:8px}
+  .meter{display:flex;align-items:flex-end;gap:2px;height:72px;border:1px solid var(--line);background:#080f11;padding:6px}
+  .meter i{flex:1;background:var(--acid);height:4%;opacity:.85}
+  .selfie{position:relative;width:72px;height:72px;background:#080f11;border:1px solid var(--line);overflow:hidden;font-family:var(--mono);font-size:9px;color:#4f5f5c;display:flex;align-items:center;justify-content:center;letter-spacing:.14em}
+  .selfie video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .rec{position:absolute;top:4px;left:4px;z-index:2;font-size:8px;color:#fff;letter-spacing:.1em;display:none;align-items:center;gap:3px;text-shadow:0 0 3px #000}
+  .rec::before{content:"";width:6px;height:6px;border-radius:50%;background:#ff2b2b;animation:1s step-end infinite blink}
+  .selfie.on .rec{display:flex}
+  .mot{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:8px;letter-spacing:.06em}
+  .mot b{color:var(--acid);font-weight:400}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="hud">
+      <span>Session <b id="sid">----</b></span>
+      <span class="live">On page <b id="timer">0s</b></span>
+      <span>Read <b id="scroll">0%</b></span>
+    </div>
+    <div class="known"><span>things known about you</span><b id="known">16</b></div>
+  </div>
+
+  <h1 id="greet">Whoever you are.</h1>
+  <p class="sub">You've been here <span id="t2">0</span> seconds. We were already done.</p>
+
+  <div class="lock" id="lock">
+    <div><s>Country</s><b id="l1">&mdash;</b></div>
+    <div><s>Region</s><b id="l2">&mdash;</b></div>
+    <div><s>City</s><b id="l3">&mdash;</b></div>
+    <div class="hit"><s>Coordinates</s><b id="l4">&mdash;</b></div>
+  </div>
+
+  <div class="blk">
+    <div class="lbl">Your address block</div>
+    <div class="big" id="ip">&hellip;</div>
+  </div>
+
+  <button class="ghost" id="sv">Open your own street on Street View</button>
+  <button class="ghost" id="exact">Make it exact &mdash; tap to allow</button>
+
+  <div class="grid">
+    <div class="cell"><i>Provider</i><span id="isp">&mdash;</span></div>
+    <div class="cell"><i>Timezone</i><span id="tz">&mdash;</span></div>
+    <div class="cell"><i>Your clock</i><span id="time">&mdash;</span></div>
+    <div class="cell"><i>Device</i><span id="dev">&mdash;</span></div>
+    <div class="cell"><i>Screen</i><span id="scr">&mdash;</span></div>
+    <div class="cell"><i>Graphics</i><span id="gpu">&mdash;</span></div>
+    <div class="cell"><i>Battery</i><span id="bat">&mdash;</span></div>
+    <div class="cell"><i>Language</i><span id="lang">&mdash;</span></div>
+    <div class="cell"><i>Came from</i><span id="ref">&mdash;</span></div>
+    <div class="cell"><i>Touch</i><span id="touch">&mdash;</span></div>
+  </div>
+
+  <div class="fp">
+    YOUR DEVICE / BROWSER FINGERPRINT — AN ESTIMATE, NOT A PERMANENT ID
+    <b id="hash">&hellip;</b>
+    Built from browser and device signals. It can change between visits and does not prove who you are.
+  </div>
+
+  <hr>
+  <h2>Now the photo</h2>
+  <p class="dim">Most phones write the coordinates into the file the second you take it. Pick one and we will read what is already in it.</p>
+  <div class="ph" id="phout">Nothing picked yet.</div>
+  <button class="ghost hidden" id="again">Choose a different photo</button>
+
+  <hr>
+  <section id="p2">
+    <h2>Part two. How deep does it go.</h2>
+    <p class="dim">Everything so far used browser-visible signals. This part asks before requesting access. Selecting the button may trigger separate browser prompts for microphone, camera, motion, and clipboard. If allowed, microphone audio is used for a short on-page meter, camera video for a short local preview, and clipboard text is briefly shown in this tab. This page does not record or upload those streams or clipboard contents. You can deny any prompt.</p>
+    <button id="letin">Let it in</button>
+    <div class="term">
+      <div class="th"><span><i class="rdot"></i>LIVE FEED</span><span id="feedn">0/11</span></div>
+      <div class="feed" id="feed"><div class="na">&gt; waiting</div></div>
+    </div>
+    <div class="liv">
+      <div class="meter" id="meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="selfie" id="selfie"><span class="rec">REC</span><span id="camoff">CAM</span><video id="vid" muted playsinline autoplay></video></div>
+    </div>
+    <div class="mot">pitch <b id="pitch">&mdash;</b> &nbsp; roll <b id="roll">&mdash;</b></div>
+    <p class="dim" style="margin-top:10px">These checks run in this browser tab. Microphone and camera previews stop automatically after a short demonstration. No audio, video, clipboard text, or photo is uploaded by this page.</p>
+  </section>
+
+  <hr>
+  <h2>Your digital footprint vs. your assumptions</h2>
+  <div class="vs">
+    <div>
+      <h3>What you assume is private</h3>
+      <ul>
+        <li>A screen name</li>
+        <li>A deleted comment</li>
+        <li>A temporary post</li>
+        <li>A private-feeling moment</li>
+      </ul>
+    </div>
+    <div>
+      <h3 class="hot">What can leave a trail</h3>
+      <ul id="count"><li>&mdash;</li></ul>
+    </div>
+  </div>
+  <p class="dim" style="margin-top:10px">A post can be copied, screenshotted, shared, reported, and preserved by someone who saw it. Deleting your copy does not delete every copy.</p>
+
+  <hr>
+  <h2>So. About your digital footprint.</h2>
+  <div id="qs"></div>
+  <button id="submit">Grade me</button>
+  <div id="result" class="hidden">
+    <hr>
+    <div class="tag">Your score</div>
+    <div class="score" id="score">&mdash;</div>
+    <div class="verdict" id="verdict"></div>
+    <div id="misses" class="dim"></div>
+  </div>
+
+  <hr>
+  <h2>What happens after you post</h2>
+  <p>A comment can be screenshotted before it is deleted. A post can be reshared outside its original audience. A username, timestamp, public profile, and repeated behavior can create a record over time.</p>
+  <p>You do not need someone's private information to understand this: what gets posted can travel further than expected. Screenshots, reports, and public records can follow a moment long after the screen goes dark. Some choices can reach platforms, schools, workplaces, or authorities.</p>
+  <p class="dim">This page does not identify visitors, contact anyone, or report anyone. It is a demonstration of the digital traces people can leave behind.</p>
+
+  <hr>
+  <h2>Before you comment on the next one</h2>
+  <ol class="rules">
+    <li><b>Assume it can be saved.</b> Screenshots and reposts can outlast the original post.</li>
+    <li><b>Do not confuse a username with anonymity.</b> Public posts and repeated patterns can connect activity over time.</li>
+    <li><b>Some lines should never be crossed.</b> Do not expose someone's home, private details, or family, and never threaten or follow them.</li>
+    <li><b>Keep it about what was said or done.</b> A comment about someone's body, family, identity, or private life says more about the person posting it than the person reading it.</li>
+    <li><b>Own what you post.</b> Stop, remove harmful content where possible, correct false claims, and apologize without demanding forgiveness.</li>
+  </ol>
+  <p><b>You were never as invisible as you thought.</b> Your digital footprint is your responsibility. Make your next move a better one.</p>
+
+  <button id="copy">Copy your whole dossier</button>
+  <hr>
+  <p class="dim" style="font-size:11px">Educational demonstration. No real person or active legal case is featured. No account or visitor profile is created by this page. For approximate IP location and provider, your IP address is sent to ipwho.is. Google Maps opens only when you choose it. EXIF library code is loaded from cdnjs; selected photos are read locally in your browser and are not uploaded. Optional microphone, camera, motion, and clipboard access is requested only after you select “Let it in”; deny any request you do not want. Media previews stop automatically. This page does not save a visitor profile or transmit photo, audio, video, or clipboard contents.</p>
+</div>
+
+<div class="ov hidden" id="ov" role="button" tabindex="0" aria-label="Tap anywhere to pick a photo">
+  <div>
+    <div class="ovt">Tap anywhere.</div>
+    <div class="ovs">Pick one photo. We will read what is in the file.</div>
+    <a href="#" id="camlink">or open the camera instead</a>
+  </div>
+</div>
+<input type="file" id="pick" accept="image/*">
+<input type="file" id="cam" accept="image/*" capture="environment">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exif-js/2.3.0/exif.min.js"></script>
+<script>
+  const set=(id,v)=>{const e=document.getElementById(id); if(e) e.textContent=v;};
+  const name=(new URLSearchParams(location.search).get('n')||'').replace(/[^A-Za-z .'-]/g,'').slice(0,22).trim();
+  if(name){document.getElementById('greet').innerHTML='<em>'+name+'</em>.';}
+  set('sid',Math.random().toString(36).slice(2,6).toUpperCase());
+
+  let secs=0;
+  setInterval(()=>{secs++; set('timer',secs+'s'); set('t2',secs);},1000);
+  addEventListener('scroll',()=>{
+    const h=document.body.scrollHeight-innerHeight;
+    set('scroll',Math.min(100,Math.round(scrollY/(h||1)*100))+'%');
+  },{passive:true});
+
+  const dev=()=>{
+    const ua=navigator.userAgent;
+    const os=/iPhone|iPad|iPod/.test(ua)?'iOS':/Android/.test(ua)?'Android':/Mac OS X/.test(ua)?'macOS':/Windows/.test(ua)?'Windows':/Linux/.test(ua)?'Linux':'unknown';
+    const br=/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':/Firefox\//.test(ua)?'Firefox':'browser';
+    return br+' / '+os+' / '+navigator.hardwareConcurrency+'c';
+  };
+
+  set('time',new Date().toLocaleTimeString());
+  set('dev',dev());
+  set('scr',screen.width+'x'+screen.height+' @'+screen.colorDepth);
+  set('lang',navigator.language||'-');
+  set('touch',('ontouchstart' in window)?'touchscreen':'pointer only');
+  set('ref',document.referrer?document.referrer.replace(/^https?:\/\/(www\.)?/,'').split('/')[0]:'typed or in-app');
+
+  let gpuStr='';
+  try{
+    const gl=document.createElement('canvas').getContext('webgl');
+    const d=gl&&gl.getExtension('WEBGL_debug_renderer_info');
+    gpuStr=d?gl.getParameter(d.UNMASKED_RENDERER_WEBGL):'';
+    set('gpu',gpuStr?gpuStr.replace(/\(.*?\)/g,'').replace(/\s+/g,' ').replace(/[\s,)]+$/,'').slice(0,24):'hidden');
+  }catch(e){}
+  if(navigator.getBattery) navigator.getBattery().then(b=>set('bat',Math.round(b.level*100)+'%'+(b.charging?' chg':''))).catch(()=>{});
+
+  function fp(){
+    const s=[navigator.userAgent,screen.width,screen.height,screen.colorDepth,navigator.language,
+      Intl.DateTimeFormat().resolvedOptions().timeZone,gpuStr,navigator.hardwareConcurrency,
+      navigator.maxTouchPoints,navigator.deviceMemory||0].join('|');
+    let h=2166136261;
+    for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
+    return ((h>>>0).toString(36)+Math.random().toString(36).slice(2,5)).toUpperCase();
+  }
+  set('hash',fp());
+
+  const CNT=['IP address','Your city + region','Precise coordinates','Internet provider','Timezone','Your local clock','Device + OS','Screen resolution','Graphics card','Battery level','Language','Where you came from','Device ID','Whether you are on touch','Seconds you have been here','How far you read'];
+  document.getElementById('count').innerHTML=CNT.map(c=>'<li>'+c+'</li>').join('');
+
+  let known=CNT.length;
+  set('known',known);
+  function bump(){
+    known++; const k=document.getElementById('known');
+    k.textContent=known; k.classList.remove('bump'); void k.offsetWidth; k.classList.add('bump');
+  }
+
+  let lat=null, lon=null;
+  const geo={city:'',region:''};
+  const steps=['l1','l2','l3','l4'];
+  function reveal(d){
+    const vals=[d.country,d.region,[d.city,d.postal].filter(Boolean).join(' '),d.latitude.toFixed(4)+', '+d.longitude.toFixed(4)];
+    steps.forEach((id,i)=>setTimeout(()=>{
+      set(id,vals[i]||'—');
+      document.querySelectorAll('#lock div')[i].classList.add('on');
+    },260*i));
+    lat=d.latitude; lon=d.longitude;
+    geo.city=d.city||''; geo.region=d.region||'';
+    setTimeout(showOverlay,260*(steps.length-1)+1500);
+    set('ip',d.ip);
+    set('isp',(d.connection&&d.connection.isp)||'hidden');
+    set('tz',(d.timezone&&d.timezone.id)||'—');
+  }
+
+  fetch('https://ipwho.is/').then(r=>r.json()).then(d=>{
+    if(d&&d.success!==false) reveal(d); else throw 0;
+  }).catch(()=>{
+    set('l1','blocked in preview'); document.querySelectorAll('#lock div').forEach(x=>x.classList.add('on'));
+    set('ip','blocked in preview'); set('isp','—'); set('tz','—');
+    setTimeout(showOverlay,1500);
+  });
+
+  document.getElementById('sv').onclick=()=>{
+    if(!lat) return alert('Coordinates still loading.');
+    window.open('https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+lat+','+lon,'_blank');
+  };
+
+  document.getElementById('exact').onclick=function(){
+    if(!navigator.geolocation) return;
+    this.textContent='Asking…';
+    navigator.geolocation.getCurrentPosition(p=>{
+      lat=p.coords.latitude; lon=p.coords.longitude;
+      set('l4',lat.toFixed(5)+', '+lon.toFixed(5)+' ±'+Math.round(p.coords.accuracy)+'m');
+      document.querySelectorAll('#lock div')[3].classList.add('on');
+      this.textContent='Now it is exact. See it yourself';
+      this.onclick=()=>window.open('https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+lat+','+lon,'_blank');
+    },()=>{this.textContent='Blocked. Still got the rest.';});
+  };
+
+  const ov=document.getElementById('ov');
+  const pick=document.getElementById('pick'), cam=document.getElementById('cam');
+  let ovShown=false, photoDone=false, photoInfo='';
+  function showOverlay(){
+    if(ovShown||photoDone) return; ovShown=true;
+    ov.classList.remove('hidden'); document.body.style.overflow='hidden';
+  }
+  function hideOverlay(){ov.classList.add('hidden'); document.body.style.overflow='';}
+  ov.addEventListener('click',e=>{
+    if(e.target.closest('#camlink')){e.preventDefault(); e.stopPropagation(); cam.click(); return;}
+    pick.click();
+  });
+  ov.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault(); pick.click();}});
+  const onPhoto=e=>{
+    const f=e.target.files&&e.target.files[0];
+    if(!f) return;
+    photoDone=true; hideOverlay(); readPhoto(f);
+  };
+  pick.addEventListener('change',onPhoto);
+  cam.addEventListener('change',onPhoto);
+  document.getElementById('again').onclick=()=>pick.click();
+
+  try{ if(window.EXIF&&EXIF.Tags){EXIF.Tags[0xA434]='LensModel';} }catch(e){}
+
+  function readExif(f,cb){
+    let fired=false;
+    const finish=t=>{if(fired) return; fired=true; cb(t||{});};
+    setTimeout(()=>finish({}),5000);
+    try{
+      if(typeof EXIF==='undefined') return finish({});
+      EXIF.getData(f,function(){
+        let all={}; try{all=EXIF.getAllTags(this)||{};}catch(e){}
+        finish(all);
+      });
+    }catch(e){finish({});}
+  }
+
+  function readPhoto(f){
+    const out=document.getElementById('phout');
+    out.textContent='Reading the file…';
+    const url=URL.createObjectURL(f);
+    const img=new Image();
+    let dims='', went=false;
+    const go=()=>{if(went) return; went=true; readExif(f,tags=>renderPhoto(f,url,dims,tags));};
+    img.onload=()=>{dims=img.naturalWidth+' x '+img.naturalHeight+' px'; go();};
+    img.onerror=go;
+    img.src=url;
+  }
+
+  function renderPhoto(f,url,dims,tags){
+    const out=document.getElementById('phout');
+    const str=k=>{const v=tags[k]; if(v==null) return ''; return String(v).replace(/\0/g,'').trim();};
+    const make=str('Make'), model=str('Model'), lens=str('LensModel'), sw=str('Software');
+    const dt=str('DateTimeOriginal').replace(/^(\d{4}):(\d{2}):(\d{2})/,'$1-$2-$3');
+    const la=tags.GPSLatitude, lo=tags.GPSLongitude, laR=str('GPSLatitudeRef'), loR=str('GPSLongitudeRef');
+    const dms=a=>(+a[0])+(+a[1])/60+(+a[2])/3600;
+    let A=null,O=null;
+    if(la&&lo&&la.length===3&&lo.length===3){
+      A=dms(la); O=dms(lo);
+      if(laR==='S') A=-A; if(loR==='W') O=-O;
+      if(!isFinite(A)||!isFinite(O)||(A===0&&O===0)){A=null;O=null;}
+    }
+    const hasGps=A!==null;
+    const hasOther=!!(make||model||lens||dt||sw);
+    const mb=(f.size/1048576).toFixed(2)+' MB';
+    const dmsTxt=(a,r)=>(+a[0])+'° '+(+a[1])+'\' '+(+a[2]).toFixed(1)+'" '+(r||'');
+
+    out.className='meta'; out.textContent='';
+    const el=(tag,cls,txt)=>{const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e;};
+    if(dims){const t=el('img'); t.src=url; t.alt='Your photo'; out.appendChild(t);}
+    out.appendChild(el('div','mh',hasGps?'LOCATION FOUND IN YOUR FILE':'PULLED FROM YOUR FILE'));
+    if(hasGps){
+      out.appendChild(el('div','gps',A.toFixed(5)+', '+O.toFixed(5)));
+      const a=el('a',null,'open that spot on Street View →');
+      a.href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+A+','+O; a.target='_blank'; a.rel='noopener';
+      out.appendChild(a);
+    }
+    const rows=[['Make',make],['Model',model],['Lens',lens],['Taken',dt],['Software',sw]];
+    if(hasGps){rows.push(['Latitude',dmsTxt(la,laR)],['Longitude',dmsTxt(lo,loR)]);}
+    rows.push(['Dimensions',dims||'unreadable'],['File size',mb]);
+    const box=el('div','rows');
+    rows.filter(r=>r[1]).forEach(r=>{const d=el('div','row'); d.appendChild(el('s',null,r[0])); d.appendChild(el('span',null,r[1])); box.appendChild(d);});
+    out.appendChild(box);
+    if(!hasGps){
+      out.appendChild(el('div','mnote',hasOther?
+        'No coordinates in this one. The camera, the model and the time still came out of it.':
+        'That photo carried nothing. Try one straight off the camera.'));
+    }
+    photoInfo=[[make,model].filter(Boolean).join(' '),dt,hasGps?A.toFixed(5)+', '+O.toFixed(5):''].filter(Boolean).join(' / ');
+    document.getElementById('again').classList.remove('hidden');
+    bump();
+    setTimeout(()=>document.getElementById('p2').scrollIntoView({behavior:'smooth',block:'start'}),1200);
+  }
+
+  const feed=document.getElementById('feed');
+  const meter=document.getElementById('meter');
+  let got=0, done=0, feedStarted=false, actx=null;
+  const TOTAL=11;
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const ts=()=>new Date().toTimeString().slice(0,8);
+  function log(segs){
+    if(!feedStarted){feed.textContent=''; feedStarted=true;}
+    const d=document.createElement('div');
+    const t=document.createElement('span'); t.className='t'; t.textContent=ts()+' '; d.appendChild(t);
+    d.appendChild(document.createTextNode('> '));
+    segs.forEach(([tx,c])=>{const s=document.createElement('span'); if(c) s.className=c; s.textContent=tx; d.appendChild(s);});
+    feed.appendChild(d); feed.scrollTop=feed.scrollHeight;
+  }
+  const tick=()=>{done++; set('feedn',done+'/'+TOTAL);};
+  const ok=txt=>{got++; bump(); tick(); log([[txt]]);};
+  const okSegs=segs=>{got++; bump(); tick(); log(segs);};
+  const na=label=>{tick(); log([[label+': '],['not available on this device','na']]);};
+  function why(e){
+    const n=e&&e.name;
+    if(n==='NotAllowedError'||n==='PermissionDeniedError') return 'permission refused';
+    if(n==='NotFoundError') return 'no hardware found';
+    if(n==='NotReadableError') return 'in use by another app';
+    if(n==='SecurityError') return 'blocked by the browser';
+    if(n==='AbortError') return 'request dismissed';
+    return (e&&(e.message||n))||'refused';
+  }
+  function deny(label,e){
+    tick();
+    if(e&&e.name==='Timeout') log([[label+': '],['no answer, moved on','bad']]);
+    else log([[label+': '],['denied - '+why(e),'bad']]);
+  }
+  function ask(p,ms,late){
+    return Promise.race([p,new Promise((_,j)=>setTimeout(()=>{if(late) p.then(late).catch(()=>{}); j({name:'Timeout'});},ms))]);
+  }
+
+  function startMeter(stream){
+    try{
+      if(!stream||!stream.getAudioTracks) return;
+      if(!actx){const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; actx=new AC();}
+      if(actx.state==='suspended') actx.resume().catch(()=>{});
+      const src=actx.createMediaStreamSource(stream), an=actx.createAnalyser();
+      an.fftSize=64; an.smoothingTimeConstant=.55; src.connect(an);
+      setTimeout(()=>{stream.getTracks().forEach(t=>t.stop()); for(const b of meter.children) b.style.height='4%';},12000);
+      const buf=new Uint8Array(an.frequencyBinCount), bars=meter.children;
+      (function draw(){
+        an.getByteFrequencyData(buf);
+        for(let i=0;i<20;i++){const v=Math.min(1,buf[i+1]/255*1.5); bars[i].style.height=Math.max(4,v*100)+'%';}
+        requestAnimationFrame(draw);
+      })();
+    }catch(e){}
+  }
+  function startCam(stream){
+    if(!stream||!stream.getVideoTracks) return;
+    const v=document.getElementById('vid');
+    v.srcObject=stream; const p=v.play(); if(p&&p.catch) p.catch(()=>{});
+    document.getElementById('selfie').classList.add('on');
+    document.getElementById('camoff').style.display='none';
+    setTimeout(()=>{stream.getTracks().forEach(t=>t.stop()); v.srcObject=null; document.getElementById('selfie').classList.remove('on'); document.getElementById('camoff').style.display='';},12000);
+  }
+
+  function stepVoice(){
+    if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance) return na('voice');
+    const text=geo.city?('You are in '+geo.city+(geo.region?', '+geo.region:'')):'You are being read right now.';
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text); u.rate=.95;
+    speechSynthesis.speak(u);
+    ok('voice: said it out loud');
+  }
+  async function stepMic(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return na('microphone');
+    try{ const s=await ask(navigator.mediaDevices.getUserMedia({audio:true}),10000,startMeter); startMeter(s); ok('microphone: listening'); }
+    catch(e){deny('microphone',e);}
+  }
+  async function stepCam(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return na('camera');
+    try{ const s=await ask(navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}}),10000,startCam); startCam(s); ok('camera: front, live'); }
+    catch(e){deny('camera',e);}
+  }
+  async function stepMotion(permP){
+    if(typeof DeviceOrientationEvent==='undefined') return na('motion');
+    if(permP){
+      try{ const r=await ask(permP,10000); if(r!=='granted') return deny('motion',{name:'NotAllowedError'}); }
+      catch(e){ return deny('motion',e); }
+    }
+    let p=null,r=null;
+    const first=await new Promise(res=>{
+      let fired=false;
+      addEventListener('deviceorientation',ev=>{
+        if(ev.beta==null&&ev.gamma==null) return;
+        p=ev.beta; r=ev.gamma;
+        set('pitch',(+p).toFixed(1)+'°'); set('roll',(+r).toFixed(1)+'°');
+        if(!fired){fired=true; res(true);}
+      });
+      setTimeout(()=>{if(!fired){fired=true; res(false);}},1500);
+    });
+    if(!first) return na('motion');
+    ok('motion: pitch '+Math.round(p)+'°, roll '+Math.round(r)+'°');
+  }
+  async function stepClip(clipP){
+    if(!clipP) return na('clipboard');
+    try{
+      const t=await ask(clipP,10000);
+      const c=String(t||'').replace(/\s+/g,' ').trim();
+      if(!c) return ok('clipboard: nothing copied');
+      okSegs([['clipboard: '],['"'.concat(c.length>120?c.slice(0,120)+'…':c).concat('"'),'or']]);
+    }catch(e){deny('clipboard',e);}
+  }
+  async function stepDevices(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices) return na('devices');
+    try{
+      const d=await ask(navigator.mediaDevices.enumerateDevices(),4000);
+      const n=k=>d.filter(x=>x.kind===k).length;
+      const pl=(c,w)=>c+' '+w+(c===1?'':'s');
+      ok('devices: '+pl(n('videoinput'),'camera')+', '+pl(n('audioinput'),'mic')+', '+pl(n('audiooutput'),'output'));
+    }catch(e){deny('devices',e);}
+  }
+  function stepNet(){
+    const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+    if(!c) return na('network');
+    ok('network: '+(c.effectiveType||'unknown')+', '+(c.downlink!=null?c.downlink+' Mbps':'? Mbps')+', '+(c.rtt!=null?c.rtt+' ms rtt':'? ms rtt'));
+  }
+  function stepMem(){
+    if(!navigator.deviceMemory) return na('memory');
+    ok('memory: '+navigator.deviceMemory+' GB RAM');
+  }
+  async function stepStorage(){
+    if(!navigator.storage||!navigator.storage.estimate) return na('storage');
+    try{
+      const e=await ask(navigator.storage.estimate(),4000);
+      ok('storage: '+(((e.quota||0)-(e.usage||0))/1e9).toFixed(1)+' GB free');
+    }catch(e){deny('storage',e);}
+  }
+  function stepFonts(){
+    const F=['Arial','Arial Black','Helvetica','Helvetica Neue','Times New Roman','Times','Georgia','Verdana','Tahoma','Trebuchet MS',
+      'Courier New','Courier','Impact','Comic Sans MS','Palatino','Garamond','Bookman','Lucida Grande','Lucida Console','Segoe UI',
+      'Calibri','Cambria','Consolas','Menlo','Monaco','Gill Sans','Futura','Optima','Roboto','Ubuntu'];
+    const ctx=document.createElement('canvas').getContext('2d');
+    if(!ctx) return na('fonts');
+    const txt='mmmmmmmmmmlli1WQ@#', bases=['monospace','serif','sans-serif'];
+    const w=f=>{ctx.font='72px '+f; return ctx.measureText(txt).width;};
+    const base=bases.map(w);
+    const n=F.filter(f=>bases.some((b,i)=>w('"'+f+'",'+b)!==base[i])).length;
+    ok('fonts: '+n+' of '+F.length+' installed');
+  }
+  async function stepVoices(){
+    if(!('speechSynthesis' in window)) return na('voices');
+    let v=speechSynthesis.getVoices();
+    if(!v.length){
+      await new Promise(r=>{try{speechSynthesis.addEventListener('voiceschanged',r,{once:true});}catch(e){} setTimeout(r,1500);});
+      v=speechSynthesis.getVoices();
+    }
+    if(!v.length) return na('voices');
+    ok('voices: '+v.length+' installed');
+  }
+
+  document.getElementById('letin').onclick=async function(){
+    if(this.disabled) return;
+    this.disabled=true; this.textContent="That's all of it";
+    try{const AC=window.AudioContext||window.webkitAudioContext; if(AC){actx=new AC(); if(actx.state==='suspended') actx.resume().catch(()=>{});}}catch(e){}
+    let motionP=null, clipP=null;
+    try{
+      if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function') motionP=DeviceOrientationEvent.requestPermission();
+    }catch(e){motionP=Promise.reject(e);}
+    if(motionP) motionP.catch(()=>{});
+    try{ if(navigator.clipboard&&navigator.clipboard.readText) clipP=navigator.clipboard.readText(); }catch(e){clipP=Promise.reject(e);}
+    if(clipP) clipP.catch(()=>{});
+
+    const steps=[stepVoice,stepMic,stepCam,()=>stepMotion(motionP),()=>stepClip(clipP),stepDevices,stepNet,stepMem,stepStorage,stepFonts,stepVoices];
+    for(let i=0;i<steps.length;i++){
+      try{ await steps[i](); }catch(e){ tick(); log([['step '+(i+1)+': '],['failed - '+((e&&e.message)||'error'),'bad']]); }
+      if(i<steps.length-1) await wait(400);
+    }
+    log([['you have been here '+secs+' seconds and given up '+got+' things']]);
+  };
+
+  const QS=[
+    {q:'What can happen to a post after you delete it?',a:['Every copy disappears','Someone may still have a screenshot or repost','It becomes private automatically'],c:1},
+    {q:'Does using a screen name guarantee anonymity?',a:['Yes, always','Only on phones','No. Public activity can leave connecting clues'],c:2},
+    {q:'A comment gets personal. What does that reveal?',a:['Nothing; it disappears when you scroll','The person posting chose to make it personal','It gives everyone permission to pile on'],c:1},
+    {q:'What should you do before sharing an accusation?',a:['Check reliable context and avoid presenting rumors as facts','Trust the first comment','Add details you cannot verify'],c:0},
+    {q:'Why should private details stay private?',a:['Because exposing them can put someone at risk','Because only friends can see them','Because deleted posts cannot be copied'],c:0},
+    {q:'What is the strongest next move after crossing a line?',a:['Double down so nobody thinks you lost','Blame the person who saw it','Stop, correct the harm, and take responsibility'],c:2}
+  ];
+  const box=document.getElementById('qs');
+  QS.forEach((it,i)=>{
+    const d=document.createElement('div'); d.className='q';
+    d.innerHTML='<p><small>'+String(i+1).padStart(2,'0')+'</small>'+it.q+'</p>'+
+      it.a.map((t,j)=>'<label><input type="radio" name="q'+i+'" value="'+j+'"><span>'+t+'</span></label>').join('');
+    box.appendChild(d);
+  });
+  document.getElementById('submit').onclick=()=>{
+    let s=0,m=[];
+    QS.forEach((it,i)=>{
+      const sel=document.querySelector('input[name="q'+i+'"]:checked'); const v=sel?+sel.value:-1;
+      if(v===it.c) s++; else m.push((i+1)+'. '+it.a[it.c]);
+      box.querySelectorAll('.q')[i].querySelectorAll('label').forEach((l,j)=>{
+        l.style.borderColor=j===it.c?'#5dffa0':(j===v?'#e2513a':'#141e21');
+        l.style.color=j===it.c?'#9ffdb5':(j===v?'#f09c8c':'#6d7f7b');
+      });
+    });
+    const sc=document.getElementById('score'); sc.textContent=s+'/6';
+    sc.style.color=s>=5?'#5dffa0':s>=3?'#ff6a1a':'#e2513a';
+    document.getElementById('verdict').textContent=
+      s===6?'You actually read it. Welcome.':
+      s>=5?'Half-informed. That is the dangerous amount.':
+      s>=3?'You commented on vibes.':
+      s>=1?'You read the headline and guessed the rest.':
+      'You did not read anything.';
+    document.getElementById('misses').innerHTML=m.length?('<br><b style="color:#eaf2ef">The right answers:</b><br>'+m.join('<br>')):'';
+    document.getElementById('result').classList.remove('hidden');
+    document.getElementById('result').scrollIntoView({behavior:'smooth'});
+  };
+
+  document.getElementById('copy').onclick=function(){
+    const txt='Your Found You digital-footprint demonstration:\n'+
+      'City: '+document.getElementById('l3').textContent+'\n'+
+      'Coords: '+document.getElementById('l4').textContent+'\n'+
+      'IP: '+document.getElementById('ip').textContent+'\n'+
+      'Provider: '+document.getElementById('isp').textContent+'\n'+
+      'Device: '+document.getElementById('dev').textContent+'\n'+
+      'Screen: '+document.getElementById('scr').textContent+'\n'+
+      'GPU: '+document.getElementById('gpu').textContent+'\n'+
+      'Device ID: '+document.getElementById('hash').textContent+'\n'+
+      'Time on page: '+secs+'s\n'+
+      (photoInfo?'Photo: '+photoInfo+'\n':'')+
+      (got?'Handed over in part two: '+got+' things\n':'')+
+      'Scored: '+(document.getElementById('score').textContent||'did not take it')+'\n'+
+      'Referral source: '+document.getElementById('ref').textContent;
+    navigator.clipboard.writeText(txt).then(()=>{this.textContent='Copied. Paste it back in the comments.';})
+      .catch(()=>{this.textContent='Copy failed — screenshot it instead.';});
+  };
+</script>
+</body>
+</html>
+
+
