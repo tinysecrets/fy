@@ -112,7 +112,7 @@
       <span class="live">On page <b id="timer">0s</b></span>
       <span>Read <b id="scroll">0%</b></span>
     </div>
-    <div class="known"><span>things known about you</span><b id="known">16</b></div>
+    <div class="known"><span>signals visible to this page</span><b id="known">16</b></div>
   </div>
 
   <h1 id="greet">Whoever you are.</h1>
@@ -126,7 +126,7 @@
   </div>
 
   <div class="blk">
-    <div class="lbl">Your address block</div>
+    <div class="lbl">Public IP address</div>
     <div class="big" id="ip">&hellip;</div>
   </div>
 
@@ -231,7 +231,7 @@
 
   <button id="copy">Copy your whole dossier</button>
   <hr>
-  <p class="dim" style="font-size:11px">Educational demonstration. No real person or active legal case is featured. No account or visitor profile is created by this page. For approximate IP location and provider, your IP address is sent to ipwho.is. Google Maps opens only when you choose it. EXIF library code is loaded from cdnjs; selected photos are read locally in your browser and are not uploaded. Optional microphone, camera, motion, and clipboard access is requested only after you select “Let it in”; deny any request you do not want. Media previews stop automatically. This page does not save a visitor profile or transmit photo, audio, video, or clipboard contents.</p>
+  <p class="dim" style="font-size:11px">Educational demonstration. No real person or active legal case is featured. No account or visitor profile is created by this page. For approximate IP location and provider, your IP address is sent to ipwho.is. Google Maps opens only when you choose it. EXIF library code is loaded from cdnjs; selected photos are read locally in your browser and are not uploaded. Optional microphone, camera, motion, and clipboard demonstrations run only after you select their individual controls. Each browser permission request is separate; decline any request you do not want. Media previews stop automatically. This page does not save a visitor profile or transmit photo, audio, video, or clipboard contents. Clipboard access, if allowed, is checked locally and its contents are not displayed or transmitted.</p>
 </div>
 
 remove photo overlay<input type="file" id="pick" accept="image/*">
@@ -284,7 +284,7 @@ remove photo overlay<input type="file" id="pick" accept="image/*">
   }
   set('hash',fp());
 
-  const CNT=['IP address','Approximate city + region','Approximate IP coordinates','Internet provider','Timezone','Your local clock','Device + OS','Screen resolution','Graphics card','Battery level','Language','Where you came from','Device ID','Whether you are on touch','Seconds you have been here','How far you read'];
+  const CNT=['Public IP address','Approximate city + region','Approximate IP coordinates','Internet provider','Timezone','Local clock','Browser + operating system','Screen resolution','Graphics renderer','Battery status (if exposed)','Language','Referring site (if exposed)','Browser fingerprint estimate','Touch capability','Time on page','Scroll progress'];
   document.getElementById('count').innerHTML=CNT.map(c=>'<li>'+c+'</li>').join('');
 
   let known=CNT.length;
@@ -294,7 +294,7 @@ remove photo overlay<input type="file" id="pick" accept="image/*">
     k.textContent=known; k.classList.remove('bump'); void k.offsetWidth; k.classList.add('bump');
   }
 
-  let lat=null, lon=null;
+  let lat=null, lon=null, preciseLat=null, preciseLon=null;
   const geo={city:'',region:''};
   const steps=['l1','l2','l3','l4'];
   function reveal(d){
@@ -326,11 +326,11 @@ remove photo overlay<input type="file" id="pick" accept="image/*">
     if(!navigator.geolocation) return;
     this.textContent='Asking…';
     navigator.geolocation.getCurrentPosition(p=>{
-      lat=p.coords.latitude; lon=p.coords.longitude;
-      set('l4',lat.toFixed(5)+', '+lon.toFixed(5)+' ±'+Math.round(p.coords.accuracy)+'m');
+      preciseLat=p.coords.latitude; preciseLon=p.coords.longitude;
+      set('l4',preciseLat.toFixed(5)+', '+preciseLon.toFixed(5)+' ±'+Math.round(p.coords.accuracy)+'m');
       document.querySelectorAll('#lock div')[3].classList.add('on');
-      this.textContent='Now it is exact. See it yourself';
-      this.onclick=()=>window.open('https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+lat+','+lon,'_blank');
+      this.textContent='Open precise location in Maps';
+      this.onclick=()=>window.open('https://www.google.com/maps/search/?api=1&query='+preciseLat+','+preciseLon,'_blank','noopener');
     },()=>{this.textContent='Blocked. Still got the rest.';});
   };
 
@@ -396,6 +396,8 @@ remove photo overlay<input type="file" id="pick" accept="image/*">
     out.className='meta'; out.textContent='';
     const el=(tag,cls,txt)=>{const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e;};
     if(dims){const t=el('img'); t.src=url; t.alt='Your photo'; out.appendChild(t);}
+    if(window._foundYouPhotoURL) URL.revokeObjectURL(window._foundYouPhotoURL);
+    window._foundYouPhotoURL=url;
     out.appendChild(el('div','mh',hasGps?'LOCATION FOUND IN YOUR FILE':'PULLED FROM YOUR FILE'));
     if(hasGps){
       out.appendChild(el('div','gps',A.toFixed(5)+', '+O.toFixed(5)));
@@ -417,7 +419,6 @@ remove photo overlay<input type="file" id="pick" accept="image/*">
     photoInfo=[[make,model].filter(Boolean).join(' '),dt,hasGps?A.toFixed(5)+', '+O.toFixed(5):''].filter(Boolean).join(' / ');
     document.getElementById('again').classList.remove('hidden');
     bump();
-    setTimeout(()=>document.getElementById('p2').scrollIntoView({behavior:'smooth',block:'start'}),1200);
   }
 
   const feed=document.getElementById('feed');
@@ -523,9 +524,9 @@ remove photo overlay<input type="file" id="pick" accept="image/*">
     if(!clipP) return na('clipboard');
     try{
       const t=await ask(clipP,10000);
-      const c=String(t||'').replace(/\s+/g,' ').trim();
-      if(!c) return ok('clipboard: nothing copied');
-      okSegs([['clipboard: '],['"'.concat(c.length>120?c.slice(0,120)+'…':c).concat('"'),'or']]);
+      const c=String(t||'');
+      if(!c.length) return ok('clipboard: access granted; empty');
+      ok('clipboard: access granted; '+c.length+' characters detected locally');
     }catch(e){deny('clipboard',e);}
   }
   async function stepDevices(){
@@ -645,7 +646,7 @@ remove photo overlay<input type="file" id="pick" accept="image/*">
   };
 
   document.getElementById('copy').onclick=function(){
-    const txt='Your Found You digital-footprint demonstration:\n'+
+    const txt='Your Found You digital-footprint demonstration (local summary):\n'+
       'City: '+document.getElementById('l3').textContent+'\n'+
       'Coords: '+document.getElementById('l4').textContent+'\n'+
       'IP: '+document.getElementById('ip').textContent+'\n'+
@@ -653,7 +654,7 @@ remove photo overlay<input type="file" id="pick" accept="image/*">
       'Device: '+document.getElementById('dev').textContent+'\n'+
       'Screen: '+document.getElementById('scr').textContent+'\n'+
       'GPU: '+document.getElementById('gpu').textContent+'\n'+
-      'Device ID: '+document.getElementById('hash').textContent+'\n'+
+      'Browser fingerprint estimate: '+document.getElementById('hash').textContent+'\n'+
       'Time on page: '+secs+'s\n'+
       (photoInfo?'Photo: '+photoInfo+'\n':'')+
       (got?'Handed over in part two: '+got+' things\n':'')+
@@ -665,6 +666,7 @@ remove photo overlay<input type="file" id="pick" accept="image/*">
 </script>
 </body>
 </html>
+
 
 
 
