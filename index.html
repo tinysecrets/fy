@@ -122,7 +122,7 @@
     <div><s>Country</s><b id="l1">&mdash;</b></div>
     <div><s>Region</s><b id="l2">&mdash;</b></div>
     <div><s>City</s><b id="l3">&mdash;</b></div>
-    <div class="hit"><s>Coordinates</s><b id="l4">&mdash;</b></div>
+    <div class="hit"><s>IP estimate</s><b id="l4">&mdash;</b></div>
   </div>
 
   <div class="blk">
@@ -130,8 +130,8 @@
     <div class="big" id="ip">&hellip;</div>
   </div>
 
-  <button class="ghost" id="sv">Open your own street on Street View</button>
-  <button class="ghost" id="exact">Make it exact &mdash; tap to allow</button>
+  <button class="ghost" id="sv">View approximate area on map</button>
+  <button class="ghost" id="exact">Use precise device location (optional)</button>
 
   <div class="grid">
     <div class="cell"><i>Provider</i><span id="isp">&mdash;</span></div>
@@ -153,16 +153,22 @@
   </div>
 
   <hr>
-  <h2>Now the photo</h2>
-  <p class="dim">Most phones write the coordinates into the file the second you take it. Pick one and we will read what is already in it.</p>
-  <div class="ph" id="phout">Nothing picked yet.</div>
+  <h2>Photo inspection</h2>
+  <p class="dim">A photo can carry details beyond the picture. Inspect one from your device. The file is read here in your browser; it is not uploaded.</p>
+  <div class="ph" id="phout">No photo selected.</div>
+  <button class="ghost" id="inspect">Inspect a photo</button>
+  <button class="ghost" id="cameraPhoto">Take a photo to inspect</button>
   <button class="ghost hidden" id="again">Choose a different photo</button>
 
   <hr>
   <section id="p2">
-    <h2>Part two. How deep does it go.</h2>
-    <p class="dim">Everything so far used browser-visible signals. This part asks before requesting access. Selecting the button may trigger separate browser prompts for microphone, camera, motion, and clipboard. If allowed, microphone audio is used for a short on-page meter, camera video for a short local preview, and clipboard text is briefly shown in this tab. This page does not record or upload those streams or clipboard contents. You can deny any prompt.</p>
-    <button id="letin">Let it in</button>
+    <h2>Part two. Device checks.</h2>
+    <p class="dim">No permissions on page load. Run ordinary browser checks, or choose one separate demonstration below. Each permission request happens only after its own button is pressed. Declining one does not stop the rest of the page.</p>
+    <button id="scan">Run browser checks</button>
+    <button class="ghost" id="micBtn">Test microphone</button>
+    <button class="ghost" id="camBtn">Preview camera</button>
+    <button class="ghost" id="motionBtn">Check device motion</button>
+    <button class="ghost" id="clipBtn">Check clipboard (optional)</button>
     <div class="term">
       <div class="th"><span><i class="rdot"></i>LIVE FEED</span><span id="feedn">0/11</span></div>
       <div class="feed" id="feed"><div class="na">&gt; waiting</div></div>
@@ -228,14 +234,7 @@
   <p class="dim" style="font-size:11px">Educational demonstration. No real person or active legal case is featured. No account or visitor profile is created by this page. For approximate IP location and provider, your IP address is sent to ipwho.is. Google Maps opens only when you choose it. EXIF library code is loaded from cdnjs; selected photos are read locally in your browser and are not uploaded. Optional microphone, camera, motion, and clipboard access is requested only after you select “Let it in”; deny any request you do not want. Media previews stop automatically. This page does not save a visitor profile or transmit photo, audio, video, or clipboard contents.</p>
 </div>
 
-<div class="ov hidden" id="ov" role="button" tabindex="0" aria-label="Tap anywhere to pick a photo">
-  <div>
-    <div class="ovt">Tap anywhere.</div>
-    <div class="ovs">Pick one photo. We will read what is in the file.</div>
-    <a href="#" id="camlink">or open the camera instead</a>
-  </div>
-</div>
-<input type="file" id="pick" accept="image/*">
+remove photo overlay<input type="file" id="pick" accept="image/*">
 <input type="file" id="cam" accept="image/*" capture="environment">
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exif-js/2.3.0/exif.min.js"></script>
@@ -285,7 +284,7 @@
   }
   set('hash',fp());
 
-  const CNT=['IP address','Your city + region','Precise coordinates','Internet provider','Timezone','Your local clock','Device + OS','Screen resolution','Graphics card','Battery level','Language','Where you came from','Device ID','Whether you are on touch','Seconds you have been here','How far you read'];
+  const CNT=['IP address','Approximate city + region','Approximate IP coordinates','Internet provider','Timezone','Your local clock','Device + OS','Screen resolution','Graphics card','Battery level','Language','Where you came from','Device ID','Whether you are on touch','Seconds you have been here','How far you read'];
   document.getElementById('count').innerHTML=CNT.map(c=>'<li>'+c+'</li>').join('');
 
   let known=CNT.length;
@@ -306,7 +305,6 @@
     },260*i));
     lat=d.latitude; lon=d.longitude;
     geo.city=d.city||''; geo.region=d.region||'';
-    setTimeout(showOverlay,260*(steps.length-1)+1500);
     set('ip',d.ip);
     set('isp',(d.connection&&d.connection.isp)||'hidden');
     set('tz',(d.timezone&&d.timezone.id)||'—');
@@ -317,12 +315,11 @@
   }).catch(()=>{
     set('l1','blocked in preview'); document.querySelectorAll('#lock div').forEach(x=>x.classList.add('on'));
     set('ip','blocked in preview'); set('isp','—'); set('tz','—');
-    setTimeout(showOverlay,1500);
   });
 
   document.getElementById('sv').onclick=()=>{
-    if(!lat) return alert('Coordinates still loading.');
-    window.open('https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+lat+','+lon,'_blank');
+    if(!lat) return alert('Approximate location is still loading.');
+    window.open('https://www.google.com/maps/search/?api=1&query='+lat+','+lon,'_blank','noopener');
   };
 
   document.getElementById('exact').onclick=function(){
@@ -337,26 +334,18 @@
     },()=>{this.textContent='Blocked. Still got the rest.';});
   };
 
-  const ov=document.getElementById('ov');
   const pick=document.getElementById('pick'), cam=document.getElementById('cam');
-  let ovShown=false, photoDone=false, photoInfo='';
-  function showOverlay(){
-    if(ovShown||photoDone) return; ovShown=true;
-    ov.classList.remove('hidden'); document.body.style.overflow='hidden';
-  }
-  function hideOverlay(){ov.classList.add('hidden'); document.body.style.overflow='';}
-  ov.addEventListener('click',e=>{
-    if(e.target.closest('#camlink')){e.preventDefault(); e.stopPropagation(); cam.click(); return;}
-    pick.click();
-  });
-  ov.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault(); pick.click();}});
+  let photoInfo='';
   const onPhoto=e=>{
     const f=e.target.files&&e.target.files[0];
     if(!f) return;
-    photoDone=true; hideOverlay(); readPhoto(f);
+    readPhoto(f);
+    e.target.value='';
   };
   pick.addEventListener('change',onPhoto);
   cam.addEventListener('change',onPhoto);
+  document.getElementById('inspect').onclick=()=>pick.click();
+  document.getElementById('cameraPhoto').onclick=()=>cam.click();
   document.getElementById('again').onclick=()=>pick.click();
 
   try{ if(window.EXIF&&EXIF.Tags){EXIF.Tags[0xA434]='LensModel';} }catch(e){}
@@ -587,25 +576,35 @@
     ok('voices: '+v.length+' installed');
   }
 
-  document.getElementById('letin').onclick=async function(){
-    if(this.disabled) return;
-    this.disabled=true; this.textContent="That's all of it";
-    try{const AC=window.AudioContext||window.webkitAudioContext; if(AC){actx=new AC(); if(actx.state==='suspended') actx.resume().catch(()=>{});}}catch(e){}
-    let motionP=null, clipP=null;
-    try{
-      if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function') motionP=DeviceOrientationEvent.requestPermission();
-    }catch(e){motionP=Promise.reject(e);}
-    if(motionP) motionP.catch(()=>{});
-    try{ if(navigator.clipboard&&navigator.clipboard.readText) clipP=navigator.clipboard.readText(); }catch(e){clipP=Promise.reject(e);}
-    if(clipP) clipP.catch(()=>{});
-
-    const steps=[stepVoice,stepMic,stepCam,()=>stepMotion(motionP),()=>stepClip(clipP),stepDevices,stepNet,stepMem,stepStorage,stepFonts,stepVoices];
-    for(let i=0;i<steps.length;i++){
-      try{ await steps[i](); }catch(e){ tick(); log([['step '+(i+1)+': '],['failed - '+((e&&e.message)||'error'),'bad']]); }
-      if(i<steps.length-1) await wait(400);
-    }
-    log([['you have been here '+secs+' seconds and given up '+got+' things']]);
+  async function runCheck(id,fn,label){
+    const b=document.getElementById(id); if(b.disabled) return;
+    b.disabled=true; b.textContent=label+'…';
+    try{await fn();}catch(e){tick();log([[label+': '],['failed - '+((e&&e.message)||'error'),'bad']]);}
+    b.textContent=label+' complete';
+  }
+  document.getElementById('scan').onclick=async()=>{
+    await runCheck('scan',async()=>{
+      for(const fn of [stepVoice,stepDevices,stepNet,stepMem,stepStorage,stepFonts,stepVoices]){
+        try{await fn();}catch(e){tick();log([['check: '],['failed - '+((e&&e.message)||'error'),'bad']]);}
+        await wait(250);
+      }
+      log([['browser checks complete. no device permissions were requested.']]);
+    },'Browser checks');
   };
+  document.getElementById('micBtn').onclick=()=>runCheck('micBtn',stepMic,'Microphone check');
+  document.getElementById('camBtn').onclick=()=>runCheck('camBtn',stepCam,'Camera preview');
+  document.getElementById('motionBtn').onclick=()=>runCheck('motionBtn',async()=>{
+    let p=null;
+    try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function') p=DeviceOrientationEvent.requestPermission();}
+    catch(e){p=Promise.reject(e);}
+    await stepMotion(p);
+  },'Motion check');
+  document.getElementById('clipBtn').onclick=()=>runCheck('clipBtn',async()=>{
+    let p=null;
+    try{if(navigator.clipboard&&navigator.clipboard.readText) p=navigator.clipboard.readText();}
+    catch(e){p=Promise.reject(e);}
+    await stepClip(p);
+  },'Clipboard check');
 
   const QS=[
     {q:'What can happen to a post after you delete it?',a:['Every copy disappears','Someone may still have a screenshot or repost','It becomes private automatically'],c:1},
@@ -666,5 +665,6 @@
 </script>
 </body>
 </html>
+
 
 
